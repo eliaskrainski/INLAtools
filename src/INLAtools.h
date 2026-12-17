@@ -107,4 +107,4 @@ SEXP inla_cgeneric_element_get(SEXP Rcmd, SEXP Stheta, SEXP Sntheta, SEXP ints, 
 #endif
 inla_cgeneric_func_tp inla_cgeneric_generic0;
 inla_cgeneric_func_tp inla_cgeneric_kronecker;
-inla_cgeneric_func_tp inla_cgeneric_wmodel;
+inla_cgeneric_func_tp inla_cgeneric_Mmodel;

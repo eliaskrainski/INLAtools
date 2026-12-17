@@ -133,12 +133,11 @@ cgeneric.cgeneric <- function(model, ...) {
 #' Check and converts a regular `inla.cgeneric` object to `cgeneric`.
 #' @export
 cgeneric.inla.cgeneric <- function(model, ...) {
-  stopifnot(!c("f") %in% names(model))
-  stopifnot(!all(c("model", "n", "cgeneric") %in% names(model$f)))
-  stopifnot(!c("data") %in% names(model$f$cgeneric))
-  stopifnot(!all(c("ints", "characters") %in% names(model$f$cgeneric)))
-  stopifnot(!all(c("n") %in% names(model$f$cgeneric$data$ints)))
-  stopifnot(!all(c("shlib") %in% names(model$f$cgeneric$data$characters)))
+  stopifnot(c("f") %in% names(model))
+  stopifnot(all(c("model", "n", "cgeneric") %in% names(model$f)))
+  stopifnot(c("model", "data") %in% names(model$f$cgeneric))
+  stopifnot(all(c("ints", "characters") %in% names(model$f$cgeneric$data)))
+  stopifnot(all(c("n") %in% names(model$f$cgeneric$data$ints)))
   class(model) <- c("cgeneric", class(model))
   return(model)
 }
