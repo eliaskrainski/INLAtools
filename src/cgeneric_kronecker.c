@@ -327,7 +327,8 @@ double *inla_cgeneric_kronecker(inla_cgeneric_cmd_tp cmd, double *theta, inla_cg
 		int nu1 = data->ints[ni1 + ni2]->len;
 		int nu2 = data->ints[ni1 + ni2 + 1]->len;
 
-		double retE[M];
+		double *retE = NULL;
+		retE = Calloc(M, double);
 		double daux;
 		int ox;
 
@@ -361,6 +362,7 @@ double *inla_cgeneric_kronecker(inla_cgeneric_cmd_tp cmd, double *theta, inla_cg
 			ox = (int) data->smats[nsm1 + nsm2]->x[k];
 			ret[2 + k] = retE[ox];
 		}
+		Free(retE);
 
 		break;
 	}
@@ -426,20 +428,18 @@ double *inla_cgeneric_kronecker(inla_cgeneric_cmd_tp cmd, double *theta, inla_cg
 
 #if defined(INLA_WITH_EXTERNAL_PACKAGES)
 	  if(ltdl_cgkron>0) {
+	    if(d12cache->handle2 && d12cache->handle2 != d12cache->handle1) {
+	      lt_dlclose(d12cache->handle2);
+	    }
 	    if(d12cache->handle1) {
 	      lt_dlclose(d12cache->handle1);
 	    }
-	    if(d12cache->handle2) {
-	      lt_dlclose(d12cache->handle2);
-	    }
 	  }
 #else
-	  if(d12cache->handle1) {
-	    dlclose(d12cache->handle1);
-	  }
-	  if(d12cache->handle2) {
+	  if (d12cache->handle2 && d12cache->handle2 != d12cache->handle1)
 	    dlclose(d12cache->handle2);
-	  }
+	  if (d12cache->handle1)
+	    dlclose(d12cache->handle1);
 #endif
 		// ==============> ?????
 		// Free(d12cache);
