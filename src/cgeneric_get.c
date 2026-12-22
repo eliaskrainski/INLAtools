@@ -363,6 +363,8 @@ SEXP inla_cgeneric_element_get(SEXP Rcmd, SEXP Stheta, SEXP Sntheta, SEXP ints,
 			ret = model_func(INLA_CGENERIC_LOG_PRIOR,
 					 &theta[j * nth], cgeneric_data);
 			REAL(Rret)[j] = ret[0];
+			free(ret);
+			ret = NULL;
 		}
 		UNPROTECT(1);
 	}

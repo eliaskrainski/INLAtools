@@ -426,7 +426,11 @@ double *inla_cgeneric_kronecker(inla_cgeneric_cmd_tp cmd, double *theta, inla_cg
 	case INLA_CGENERIC_QUIT:
 	{
 
-#if defined(INLA_WITH_EXTERNAL_PACKAGES)
+	  d12cache->model1_func(INLA_CGENERIC_QUIT, &theta[0], d12cache->dataM1);
+	  d12cache->model1_func(INLA_CGENERIC_QUIT, &theta[d12cache->nth1], d12cache->dataM2);
+	  Free(d12cache->dataM1);
+	  Free(d12cache->dataM2);
+	  #if defined(INLA_WITH_EXTERNAL_PACKAGES)
 	  if(ltdl_cgkron>0) {
 	    if(d12cache->handle2 && d12cache->handle2 != d12cache->handle1) {
 	      lt_dlclose(d12cache->handle2);
