@@ -40,7 +40,7 @@ setMethod(
       useINLAprecomp <- FALSE
       warning("INLA version is old. Setting 'useINLAprecomp = FALSE'!")
     }
-    if(INLAvcheck<"26.08.22") {
+    if(is.na(INLAvcheck) || (INLAvcheck<"26.08.22")) {
       shlib <- cgeneric_shlib_path(
         package = "INLAtools",
         useINLAprecomp = useINLAprecomp,

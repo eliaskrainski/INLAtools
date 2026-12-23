@@ -139,6 +139,7 @@ cgeneric.inla.cgeneric <- function(model, ...) {
   stopifnot(all(c("ints", "characters") %in% names(model$f$cgeneric$data)))
   stopifnot(all(c("n") %in% names(model$f$cgeneric$data$ints)))
   class(model) <- c("cgeneric", class(model))
+  model$mapper <- mapper1(list(n=model$f$n))
   return(model)
 }
 
@@ -257,6 +258,7 @@ mapper1 <- function(model) {
     minimum_version = vs) >= vs
   if(is.null(model$mapper) || is.na(inlabruCheck)) {
     mapper <- list(n = model$n)
+    if(is.null(mapper$n)) mapper$n <- model$f$n
     class(mapper) <- c("bm_index", "bru_mapper")
   } else {
     bgm <- findGetFunction(
