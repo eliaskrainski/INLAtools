@@ -38,7 +38,32 @@ double *inla_cgeneric_Mmodel(inla_cgeneric_cmd_tp cmd, double *theta, inla_cgene
   double *retM1 = NULL;			// to store output from M1.
   double *ret = NULL;				// to return;
 
-	// cmd: length 1 string
+  // Model p outputs X from mixing m <= p processes U as
+  //      X = \Lambda U
+  // \Lambda: a p-times-m matrix.
+  // This is done by setting a square p-times-p matrix W:
+  //   - first m columns are \Lambda
+  //   - last p-m columns are filled with zeros and a p-m diagonal as
+  //           | exp(\theta_l), if  i=j and j<m+1, l = m(i-1)+j
+  //  W[i,j] = |     \theta_l , if    0<j<m+1    , l = m(i-1)+j
+  //           |       \delta , if  j>m and i=j
+  //           |         0    , if  j>m and i \neq j
+  //  W'W is the cross-covariance matrix.
+  //
+  // Parameter vector:
+  //    theta[0, ..., m, m+1, ..., m*p, m*p+1, ..., m*p+q*m]
+  // The first m*p parameters define \Lambda
+  // The last  m*q parameters define  Q_1, ..., Q_m
+  //
+  // For Q_j is built from the same model M1 with q parameters
+  // Order one of the q parameters as
+  //  r_j = \sum_{k=j}^m exp(theta[m*p+(q-1)*j+k])
+  //
+  // Let the (set of) N dimensional cgeneric model(s) used to build
+  //  Q_u = bdiag(Q_1, ..., Q_m) used to build the resulting precision as
+  //   Q = [ W \otimes I_N ] \otimes Q_u \otimes [ W' \otimes I_N ]
+  //
+  // cmd: length 1 string
 	// theta: {nthW, theta[dCache->nthM1]}
 	// data:
 	// dataM1->ints[0]->ints[0...15] contains
@@ -164,7 +189,7 @@ double *inla_cgeneric_Mmodel(inla_cgeneric_cmd_tp cmd, double *theta, inla_cgene
 	int nparamsM1 = nthM1 * mdim;
 	int qUnk = nparamsM1;
 	double thetaM1[nparamsM1+1]; // just to not have it as length 0
-	double daux;
+	double rawth, daux, logJac = 0.0;
 	double W[K2], Ww[K2], iW[K2]; // W, copy and W^{-1}
 	if(theta) {
 /*
@@ -226,10 +251,14 @@ double *inla_cgeneric_Mmodel(inla_cgeneric_cmd_tp cmd, double *theta, inla_cgene
 	  }
 	  //printMat(thetaM1, mdim, nthM1, "thetaM1\n");
 	  daux = 0.0;
-	  for(i=mdim-1; i>=0; i--) {
+	  for(i=mdim-1; (i>=0) && (nthM1>0); i--) {
 	    k = i*nthM1 + data->ints[2]->ints[0];
-	    daux += exp(thetaM1[k]);
+	    rawth = thetaM1[k];
+	    daux += exp(rawth);
 	    thetaM1[k] = log(daux);
+	    if(!(data->mats[0]->x[k]>0)) {
+	      logJac += rawth - thetaM1[k];
+	    }
 	  }
 //	  printMat(thetaM1, mdim, nthM1, "thetaM1\n");
 
@@ -274,7 +303,7 @@ double *inla_cgeneric_Mmodel(inla_cgeneric_cmd_tp cmd, double *theta, inla_cgene
 		int i1, i2, ithetak=0, M1e=M1U*2-nM1;
 		double iwk[K], iWk2[K*K];
 
-		if(0) {
+		if(1) {
 
 		  for (int j = 0; j < K; j++) {
 		    retM1 = dCache->modelM1_func(INLA_CGENERIC_Q, &thetaM1[ithetak], dCache->dataM1);
@@ -303,8 +332,14 @@ double *inla_cgeneric_Mmodel(inla_cgeneric_cmd_tp cmd, double *theta, inla_cgene
 		      }
 		    }
 
-		    retM1 = dCache->modelM1_func(INLA_CGENERIC_Q, &thetaM1[ithetak], dCache->dataM1);
-		    ithetak += nthM1;
+		    if(i<mdim) {
+		      retM1 = dCache->modelM1_func(INLA_CGENERIC_Q, &thetaM1[ithetak], dCache->dataM1);
+		      ithetak += nthM1;
+		    } else { // Q_i = I: diagonal entries appear once in idxM1
+		      retM1 = Calloc(2 + M1U, double);
+		      for(i1=0; i1<M1e; i1++) retM1[2 + data->ints[3]->ints[i1]] += 1.0;
+		      for(i1=0; i1<M1U; i1++) retM1[2 + i1] = (retM1[2 + i1]==1.0) ? 1.0 : 0.0;
+		    }
 
 		    if(i==0) {
 		      MuQ2kroneckerU(&K, &nM1, &M1U, &data->ints[3]->ints[0],
@@ -343,9 +378,9 @@ double *inla_cgeneric_Mmodel(inla_cgeneric_cmd_tp cmd, double *theta, inla_cgene
 
 		retM1 = dCache->modelM1_func(INLA_CGENERIC_INITIAL, NULL, dCache->dataM1);
 
-		ret = Calloc(1 + nthW + nparamsM1, double);
+		ret = Calloc(1 + nthW + qUnk, double);
 		assert(ret);
-		ret[0] = nthW + nparamsM1;
+		ret[0] = nthW + qUnk;
 
 		// initials for W
 		for(i=0; i<nthW; i++) {
@@ -355,9 +390,10 @@ double *inla_cgeneric_Mmodel(inla_cgeneric_cmd_tp cmd, double *theta, inla_cgene
 		// same initials for each instance
 		if(dCache->nthM1>0) {
 		  k = nthW+1;
-		  for(i=0; i<K; i++) {
-		    for(j=0; j<dCache->nthM1; j++)
-		    ret[k++] = retM1[1+j];
+		  for(i=0; i<mdim; i++) {
+		    for(j=0; j<nthM1; j++) {
+		      if(!(data->mats[0]->x[i*nthM1+j]>0)) ret[k++] = retM1[1+j];
+		    }
 		  }
 		}
 
@@ -374,21 +410,22 @@ double *inla_cgeneric_Mmodel(inla_cgeneric_cmd_tp cmd, double *theta, inla_cgene
 		// return c(LOG_PRIOR)
 		ret = Calloc(1, double);
 		assert(ret);
-		ret[0] = 0.0;
+		ret[0] = logJac;
 		// collect prior from the models for each Q_k
 		if(qUnk>0) {
 		  for(i=0; i<K; i++) {
 		    retM1 = dCache->modelM1_func(INLA_CGENERIC_LOG_PRIOR, &thetaM1[i*nthM1], dCache->dataM1);
 		    //printf("p%d: %f ", i, retM1[0]);
 		    ret[0] += retM1[0];
+		    Free(retM1);
 		  }
-		}// prior for W
-		kk = 0;
-		double lam, w;
-		for(i=0; i<K; i++) {
-		  lam = data->doubles[0]->doubles[0];
-		  for(j=0; j<K; j++) {
-		    w = W[kk++];
+		}
+		// prior for W
+		// prior for W[i,j], j<m: N(0, lambda_i), half-normal if i==j
+		for(i=0; i<pdim; i++) {
+		  double lam = data->doubles[0]->doubles[i];
+		  for(j=0; j<mdim; j++) {
+		    double w = W[i*pdim+j];
 		    ret[0] += -0.5*(log(2.0*M_PI*lam) + SQR(w)/lam);
 		    if(i==j) ret[0] += log(2.0) + log(w); // log(w) is the Jacobian of exp()
 		  }
