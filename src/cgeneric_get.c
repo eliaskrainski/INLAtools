@@ -197,7 +197,6 @@ SEXP inla_cgeneric_element_get(SEXP Rcmd, SEXP Stheta, SEXP Sntheta, SEXP ints,
 		pcaux = (char *)CHAR(STRING_ELT(cnames, i));
 		cgeneric_data->chars[i]->name = pcaux;
 		cgeneric_data->chars[i]->len = clen[i];
-//		cgeneric_data->chars[i]->chars = Calloc(clen[i] + 1L, char);
 		if (debug > 0) {
 			Rprintf("%d: length(%s) is %d:\n", i + 1,
 				cgeneric_data->chars[i]->name, clen[i]);
@@ -340,7 +339,7 @@ SEXP inla_cgeneric_element_get(SEXP Rcmd, SEXP Stheta, SEXP Sntheta, SEXP ints,
 	}
 
 	if (strcmp(CMD, "initial") == 0) {
-		ret = model_func(INLA_CGENERIC_INITIAL, theta, cgeneric_data);
+	  ret = model_func(INLA_CGENERIC_INITIAL, NULL, cgeneric_data);
 		nout = (int)ret[0];
 		if (nout > 0) {
 		  Rret = PROTECT(allocVector(REALSXP, nout));
@@ -363,14 +362,12 @@ SEXP inla_cgeneric_element_get(SEXP Rcmd, SEXP Stheta, SEXP Sntheta, SEXP ints,
 			ret = model_func(INLA_CGENERIC_LOG_PRIOR,
 					 &theta[j * nth], cgeneric_data);
 			REAL(Rret)[j] = ret[0];
-			free(ret);
-			ret = NULL;
 		}
 		UNPROTECT(1);
 	}
 
-	if (cgeneric_data->cache)
-	  model_func(INLA_CGENERIC_QUIT, NULL, cgeneric_data);
+//	if (cgeneric_data->cache)
+  model_func(INLA_CGENERIC_QUIT, NULL, cgeneric_data);
 	dlclose(handle);
 
 #define FREE_ELEMENTS(field, count)                    \
@@ -380,13 +377,12 @@ SEXP inla_cgeneric_element_get(SEXP Rcmd, SEXP Stheta, SEXP Sntheta, SEXP ints,
 	  free(cgeneric_data->field);                         \
 	} while (0)
 
-  FREE_ELEMENTS(ints, n_ints);
+	FREE_ELEMENTS(ints, n_ints);
 	FREE_ELEMENTS(doubles, n_doubles);
 	FREE_ELEMENTS(chars, n_chars);
 	FREE_ELEMENTS(mats, n_mats);
 	FREE_ELEMENTS(smats, n_smats);
 	free(cgeneric_data);
 	free(ret);
-
 	return Rret;
 }

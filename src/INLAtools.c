@@ -124,3 +124,68 @@ void addMuQ2kroneckerU(int *n1, int *n2, int *M2, int *idx2expanded,
     }
   }
 }
+
+/* V:   p x p, M^{-1}, by rows
+ x2:  p x M2, row j holds the upper-triangle values of Q_j
+ idx: length M2e, maps the full pattern to the upper one (0-based)
+ xx:  length p*M2 + p*(p-1)/2*M2e                              */
+void sumMuQ2kroneckerU(int p, int M2, int M2e, const int *restrict idx,
+                       const double *restrict V, const double *restrict x2,
+                       double *restrict xx)
+{
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic)
+#endif
+  for (int i1 = 0; i1 < p; i1++) {
+    /* start of block row i1 */
+    double *to = xx + (size_t)i1 * M2
+    + (size_t)i1 * (2 * p - i1 - 1) / 2 * M2e;
+
+    for (int j1 = i1; j1 < p; j1++) {
+      int diag = (j1 == i1);
+      int len = diag ? M2 : M2e;
+      for (int k = 0; k < len; k++) to[k] = 0.0;
+
+      for (int j = 0; j < p; j++) {
+        double a = V[(size_t)j * p + i1] * V[(size_t)j * p + j1];
+        if (a == 0.0) continue;            /* helps if M^{-1} is sparse */
+    const double *q = x2 + (size_t)j * M2;
+    if (diag) {
+      for (int k = 0; k < len; k++) to[k] += a * q[k];
+    } else {
+      for (int k = 0; k < len; k++) to[k] += a * q[idx[k]];
+    }
+      }
+      to += len;
+    }
+  }
+}
+
+
+/* Adds (v v^T) (x) Q_j to xx, block by block, upper side.
+ v: row j of M^{-1} (length p)
+ q: upper-triangle values of Q_j (length M2)                    */
+void addRowKroneckerU(int p, int M2, int M2e, const int *restrict idx,
+                             const double *restrict v,
+                             const double *restrict q,
+                             double *restrict xx)
+{
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic)
+#endif
+  for (int i1 = 0; i1 < p; i1++) {
+    if (v[i1] == 0.0) continue;          /* whole block row unchanged */
+double *to = xx + (size_t)i1 * M2
++ (size_t)i1 * (2 * p - i1 - 1) / 2 * M2e;
+
+double a = v[i1] * v[i1];
+for (int k = 0; k < M2; k++) to[k] += a * q[k];
+to += M2;
+
+for (int j1 = i1 + 1; j1 < p; j1++, to += M2e) {
+  a = v[i1] * v[j1];
+  if (a == 0.0) continue;
+  for (int k = 0; k < M2e; k++) to[k] += a * q[idx[k]];
+}
+  }
+}

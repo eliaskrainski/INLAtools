@@ -19,6 +19,7 @@ S3method(summary,rgeneric)
 export(Sparse)
 export(cgeneric)
 export(cgenericBuilder)
+export(cgeneric_Mmodel)
 export(cgeneric_Q)
 export(cgeneric_generic0)
 export(cgeneric_graph)
@@ -40,6 +41,7 @@ export(rgeneric)
 export(rgeneric_Q)
 export(rgeneric_graph)
 export(rgeneric_initial)
+export(rgeneric_mmodel)
 export(rgeneric_mu)
 export(rgeneric_prior)
 export(stats.inla)
@@ -58,6 +60,10 @@ importFrom(methods,
   as,
   is
 )
-importFrom(stats,vcov)
+importFrom(stats,
+  dnorm,
+  pnorm,
+  vcov
+)
 importFrom(utils,str)
 useDynLib(INLAtools, .registration = TRUE)

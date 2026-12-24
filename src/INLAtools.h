@@ -99,6 +99,13 @@ void MuQ2kroneckerU(int *n1, int *n2, int *M2, int *idx2full,
                     double *x1, double *x2, double *xx);
 void addMuQ2kroneckerU(int *n1, int *n2, int *M2, int *idx2full,
                        double *x1, double *x2, double *xx);
+void sumMuQ2kroneckerU(int p, int M2, int M2e, const int *restrict idx,
+                       const double *restrict V, const double *restrict x2,
+                       double *restrict xx);
+ void addRowKroneckerU(int p, int M2, int M2e, const int *restrict idx,
+                             const double *restrict v,
+                             const double *restrict q,
+                             double *restrict xx);
 
 #if defined(INLA_WITH_EXTERNAL_PACKAGES)
 inla_cgeneric_func_tp *inla_cgeneric_mapper(char *name);

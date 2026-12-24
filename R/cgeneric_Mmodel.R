@@ -1,94 +1,105 @@
-#' Build a `cgeneric` object for a `wmodel`.
+#' Build a `cgeneric` object for mixing latent model(s).
 #' @description
-#' Build data to implement the K dimensional W-model
-#' applied to a given model, see details.
-#' @param model a `cgeneric` model, the model 'Mc'.
-#' @param K dimension of W.
-#' @param lambda the parameter for the exponential prior on
-#' the radius of the sphere, see details.
-#' This can be a constant or vector up to length K.
-#' If a length K `lambda` is provided, each one will be used to
-#' define the PC-prior for each row-vector in W.
+#' Build `cgeneric` to implement a multivariate model, see details.
+#' @param model a `cgeneric` model or a list of `m` `cgeneric` models,
+#' depending on `q` parameters.
+#' @param m number of latent process model(s) to be mixed.
+#' @param p dimension of the resulting (output) process.
+#' @param lambda length `p` (or one if all equal) numeric vector
+#' to specify the prior for the mixing weights for each output process.
+#' See details.
 #' @param sigma.prior.reference numeric vector to set the reference
 #' for each overall standard deviation parameter for its PC-prior.
-#' Use this if the given `cgeneric` model 'Mc' has fixed variance.
-#' @param sigma.prior.probability numeric vector with to
-#' set the probability statement of the PC prior for each
-#' marginal variance parameters. The probability statement is
-#' P(sigma < `sigma.prior.reference`) = p. If missing, all the
-#' marginal variances are considered as known.
+#' Use this only if the variance for each latent model is fixed.
+#' @param sigma.prior.probability numeric vector to
+#' set the probability `a` on the probability statement of the PC
+#' prior for each (output) marginal variance parameter.
+#' The probability statement is
+#' P(sigma < `sigma.prior.reference`) = a. If missing, all the
+#' marginal variances are considered fixed to `sigma.prior.reference`.
 #' If a vector is given and a probability is NA, 0 or 1, the
 #' corresponding `sigma.prior.reference` will be used as fixed.
-#' This is the default case, that can be used when assuming 'Mc'
-#' with unknown variance.
-#' @param id.param integer to assign with param of the Mc model
-#' would be ordered. Used if Mc has more than one parameter.
-#' @param ... possible additional arguments,
-#' such as debug, useINLAprecomp, shlib,
-#' passed on to `cgeneric`.
+#' @param id.param integer to assign with param of the
+#' latent model is to be ordered. From 1 to `q`.
+#' If not specified it will take the first.
+#' This may be ignored if `model` is a list, e. g., if each model
+#' has already a different signature.
+#' @param fixed.model.param to specify fixed parameter values for `model`.
+#' If `model` has two parameters, `c(0, NA)` set the first fixed at 0
+#' when evaluating `model`. It can be supplied as a `m` times `q` matrix
+#' whose lines are to build each of the `m` latent precision matrices.
+#' @param ... possible additional arguments.
 #' @details
-#' The precision matrix for the 'Mc' model is defined as
-#'  \deqn{Q = (W (o) I_n) bdiag(Q_1, ..., Q_K) (W (o) I_n)'}
-#' where the matrices \eqn{Q_j}, \eqn{j=1,...,K} are build from
-#' a given model. The special case when \eqn{Q_j} is from a
-#' CAR model is detailed in Martinez-Beneito, M.A., (2013).
-#' The W matrix is a K by K matrix whose rows domain is the
-#' surface of a K-1 sphere with unit radius, by setting
-#' \eqn{\sum_j W_{ij}^2 = 1}, which imposes a constraint so that
-#' there is K-1 unknown in each row-vector in W.
-#' Additionally, we impose \eqn{W_{ii}>0}.
-#' W is parametrized from \eqn{m=K(K-1)} internal parameters.
-#'  \eqn{\theta_0, \ldots, \theta_m},
-#' where the first K=1 parameters are to define  the first row of W,
-#' the next K-1 to the second row and so on. The map from the
-#' internal parameters is done from the K-1 internal parameters to
-#' each row of W by the three steps:
-#' 1) set \eqn{x_{ii}=1}; 2) set \eqn{x_{-ii}=\theta}; and
-#' 3) compute \eqn{W_{ij}=x_{ij}/\sqrt{\sum_j x_{ij}^2}}.
+#' Let `U` be a n-times-m matrix whose columns are
+#' realizations of `m` Gaussian processes.
+#' The output process is \eqn{X=\Lambda U}, where
+#' \eqn{\Lambda} is a matrix of mixing parameters.
+#' Several kinds of multivariate models can be build.
+#' One is to build the model proposed by
+#' Martinez-Beneito, M.A., (2013).
+#' TO DO: more, such as the non-square case.
 #' @references
 #' Martinez-Beneito, M.A., (2013).
 #' A general modelling framework for multivariate disease mapping.
 #' Biometrika 100, 539–553. <doi:10.1093/biomet/ast023>.
 #' @return a `cgeneric` object, see [cgeneric-class()].
 #' @export
-cgeneric_wmodel <-
+cgeneric_Mmodel <-
   function(model,
-           K,
+           m,p,
            lambda,
            sigma.prior.reference,
            sigma.prior.probability,
            id.param,
+           fixed.model.param,
            ...) {
 
     dotArgs <- list(...)
     if(is.null(dotArgs$debug)) {
       dotArgs$debug <- FALSE
     }
-    K <- as.integer(K)[1]
-    stopifnot(K>1)
-    K2 <- K * K
+    stopifnot(m>0)
+    stopifnot(p>0)
+    mdim <- as.integer(m)[1]
+    pdim <- as.integer(p)[1]
 
-    stopifnot(inherits(model, "cgeneric"))
-    if(dotArgs$debug) {
-      print(model)
+    if(inherits(model, "list")) {
+      if(length(model)>1) {
+        warning("Work in progress ... first model taken")
+      }
+      model <- model[[1]]
     }
-    stopifnot((nMc <- as.integer(model$f$n))>1)
-    N <- K * nMc
 
-    if(dotArgs$debug) {
-      print(c(K=K, nMc=nMc, N = N))
+    if((m==1) & inherits(model, "list")) {
+      if(length(model)>1)
+        warning('"m=1": Only first cgeneric model is taken!')
+      model <- model[[1]]
     }
+
+    if(inherits(model, "list")) {
+      stopfinot(length(model)==m)
+      stopifnot(all(sapply(model, inherits, what = "cgeneric")|
+                      sapply(model, inherits, what = "inla.cgeneric")))
+      stopifnot(all.equal(model[[1]]$f$n,
+                          sapply(model[-1], function(m) m$f$n)))
+      nM1 <- model[[1]]$f$n
+    } else {
+      stopifnot(inherits(model, "cgeneric") |
+                  inherits(model, "inla.cgeneric"))
+      nM1 <- model$f$n
+    }
+    N <- pdim * nM1
 
     stopifnot(all(lambda>0))
     if(length(lambda)==1) {
-      lambda <- rep(lambda, K)
+      lambda <- rep(lambda, pdim)
     }
-    if(length(lambda)!=K) {
-      stop('"length(lambda)" shold be 1 or K!')
+    if(length(lambda)!=pdim) {
+      stop('"length(lambda)" shold be 1 or p!')
     }
 
     pcSigmas <- pcParamCheck(
-      npars = K,
+      npars = pdim,
       reference = sigma.prior.reference,
       probability = sigma.prior.probability
     )
@@ -101,14 +112,14 @@ cgeneric_wmodel <-
     }
     INLAvcheck <- packageCheck(
       name = "INLA",
-      minimum_version = "26.11.17")
+      minimum_version = "26.12.31")
     if(is.na(INLAvcheck) & dotArgs$useINLAprecomp) {
       dotArgs$useINLAprecomp <- FALSE
       warning("INLA version is old. Setting 'useINLAprecomp = FALSE'!")
       warning("Using the developing internal model!")
       dotArgs$developing <- TRUE
     }
-    cmodel <- "inla_cgeneric_wmodel"
+    cmodel <- "inla_cgeneric_Mmodel"
     if(!is.null(dotArgs$developing)) {
       cmodel <- paste0(cmodel, "_dev")
     }
@@ -119,33 +130,63 @@ cgeneric_wmodel <-
       debug = dotArgs$debug)
 
     ## initial to count the number of parameters
-    iniMc <- cgeneric_get(
-      model = model,
-      cmd = "initial")
-    nthMc <- length(iniMc)
-    if(dotArgs$debug) {
-      print(list(iniMc = iniMc))
+    if(inherits(model, "list")) {
+      iniM1 <- cgeneric_get(
+        model = model[[1]],
+        cmd = "initial")
+      if(dotArgs$debug) {
+        print(list(iniM1 = iniM1))
+      }
+      nthM1 <- length(iniM1)
+      for(i in 2:length(model)) {
+        iniM1 <- cgeneric_get(
+          model = model[[i]],
+          cmd = "initial")
+        if(dotArgs$debug) {
+          print(list(iniM1 = iniM1))
+        }
+        if(length(iniM1)!=nthM1) {
+          stop("check number of model parameters for model", i)
+        }
+      }
+    } else {
+      iniM1 <- cgeneric_get(
+        model = model,
+        cmd = "initial")
+      if(dotArgs$debug) {
+        print(list(iniM1 = iniM1))
+      }
+      nthM1 <- length(iniM1)
     }
     if((missing(id.param)) || is.null(id.param)) {
-      id.param <- 1:(K*(K-1) + nthMc)
+      id.param <- 1L
     }
-    stopifnot(id.param %in% 1:(K*(K-1)+nthMc)) ## work if nthMc==0
+    stopifnot(id.param %in% (1:nthM1)) ## work if nthM1==0
     if(dotArgs$debug) {
       print(list(id.param = id.param))
     }
 
+    if(missing(fixed.model.param)) {
+      fixed.model.param <- integer(nthM1)
+      value.model.param <- double(nthM1)
+    } else {
+      value.model.param <- as.double(fixed.model.param)
+      value.model.param[is.na(fixed.model.param)] <- 0.0
+      fixed.model.param <- 1L-is.na(fixed.model.param)
+    }
+
     ## Q1 graph
-    graphMc <- cgeneric_get(
+    graphM1 <- cgeneric_get(
       model = model,
       cmd = "graph",
       optimize = FALSE)
     ## order it (row wise) as needed later
-    oiMc <- order(graphMc@i)
-    graphMc@i <- graphMc@i[oiMc]
-    graphMc@j <- graphMc@j[oiMc]
-    ugMc <- upperPadding(graphMc)
+    oiM1 <- order(graphM1@i)
+    graphM1@i <- graphM1@i[oiM1]
+    graphM1@j <- graphM1@j[oiM1]
+    ugM1 <- upperPadding(graphM1)
     ## indexing
-    McU <- length(ugMc@i)
+    M1U <- length(ugM1@i)
     idxLowfn <- function(i,j,n,m) {
       il <- which(i<j)
       nl <- length(il)
@@ -157,31 +198,33 @@ cgeneric_wmodel <-
       }
       return(idx)
     }
-    idxMc <- idxLowfn(ugMc@i, ugMc@j, nMc, McU)
+    idxM1 <- idxLowfn(ugM1@i, ugM1@j, nM1, M1U)
 
-    McAll <- McU*2-nMc
-    stopifnot(McAll==length(idxMc))
+    M1All <- M1U*2-nM1
+    stopifnot(M1All==length(idxM1))
 
     uGraph <- upperPadding(
-      kronecker(matrix(1,K,K), graphMc))
-    M <- McU*K + (McAll * (K*(K-1)/2))
+      kronecker(matrix(1,pdim,pdim), graphM1))
+    M <- M1U*pdim + (M1All * (pdim*(pdim-1)/2))
     stopifnot(M==length(uGraph@i))
     if(dotArgs$debug) {
-      cat('McU:', McU, "McAll:", McAll, "M:", M, "\n")
+      cat('M1U:', M1U, "M1All:", M1All, "M:", M, "\n")
     }
 
     ## output order
     ## internally it compute Q by blocks of size nxn by row
-    ## the diagonal blocks have McU elements
-    ## the upper diagonal blocks have McAll elements
+    ## the diagonal blocks have M1U elements
+    ## the upper diagonal blocks have M1All elements
     k <- 0
-    id0 <- vector("list", K)
-    for(i in 1:(K-1)) {
-      ok <- order(c(ugMc@i, rep(graphMc@i, K-i)))
-      id0[[i]] <- k + ok
-      k <- max(id0[[i]])
+    id0 <- vector("list", pdim)
+    if(pdim>1) {
+      for(i in 1:(pdim-1)) {
+        ok <- order(c(ugM1@i, rep(graphM1@i, pdim-i)))
+        id0[[i]] <- k + ok
+        k <- max(id0[[i]])
+      }
     }
-    id0[[K]] <- k + 1:McU
+    id0[[pdim]] <- k + 1:M1U
 
     ## initial data
     retModel <- structure(
@@ -208,33 +251,31 @@ cgeneric_wmodel <-
       "ints", "doubles", "characters",
       "matrices", "smatrices")
 
-    ndataMc <- sapply(model$f$cgeneric$data, length)
+    ndataM1 <- sapply(model$f$cgeneric$data, length)
+
+    ## append the M1 data
 
     ## ints
     retModel$f$cgeneric$data$ints <-
-      c(list(n=as.integer(
-        c(nMc=nMc, ## 0
-          ndataMc,  ## 1:5
-          Mc=McU, ## 6
-          K, ## 7
-          c(i=3,d=3,c=2,m=0,s=0), ## 8:12
-          N=N, ## 13
-          M=M ## 14
-        ))),
-        model$f$cgeneric$data$ints[-1],
-        list(idParam = as.integer(id.param-1L),
-             idxMc = as.integer(idxMc-1L),
-             ii = uGraph@i,
-             jj = uGraph@j,
-             order = as.integer(unlist(id0)-1)
-             )
-        )
+      c(list(
+        n=as.integer( ### 00
+          c(N, M, pdim, mdim,  ## 0 .. 3
+            ndataM = c(7, 1, 2, 2, 0), ## 4:8
+            nM1, M1U,   ## 9,10
+            ndataM1)),  ## 11:15
+        debug = as.integer(dotArgs$debug),    ### 01
+        idParamOrd = as.integer(id.param-1L), ### 02
+        idxM1 = as.integer(idxM1-1L),         ### 03
+        ii = uGraph@i,                        ### 04
+        jj = uGraph@j,                        ### 05
+        order = as.integer(unlist(id0)-1)),   ### 06
+        model$f$cgeneric$data$ints)           ### 07
 
     ## doubles
-    if(ndataMc[2]>0) {
+    if(ndataM1[2]>0) {
       retModel$f$cgeneric$data$doubles <-
-        c(model$f$cgeneric$data$doubles,
-          list(lambda = as.double(lambda)))
+        c(list(lambda = as.double(lambda)),
+          model$f$cgeneric$data$doubles)
     } else {
       retModel$f$cgeneric$data$doubles <-
         list(lambda = as.double(lambda))
@@ -247,9 +288,14 @@ cgeneric_wmodel <-
         model$f$cgeneric$data$characters)
 
     ## matrices
-    if(ndataMc[4]>0) {
+    mats <- list(fixedParam = c(nthM1, mdim, matrix(as.double(fixed.model.param), nrow = nthM1, ncol = mdim)),
+                 valueParam = c(nthM1, mdim, matrix(value.model.param, nrow = nthM1, ncol = mdim)))
+    if(ndataM1[4]>0) {
       retModel$f$cgeneric$data$matrices <-
-        model$f$cgeneric$data$matrices
+        c(mats, model$f$cgeneric$data$matrices)
+    } else {
+      retModel$f$cgeneric$data$matrices <- mats
+
     }
 
     ## sparse matrices (none added)
@@ -259,13 +305,13 @@ cgeneric_wmodel <-
     Ae <- dotArgs$extraconstr
     if(!is.null(Ae)) {
       stopifnot(all(c("A", "e") %in% names(Ae)))
-      stopifnot(ncol(Ae$A)==nMc)
+      stopifnot(ncol(Ae$A)==nM1)
       stopifnot(nrow(Ae$A)==length(Ae$e))
     }
     if((!is.null(Ae)) | (!is.null(model$f$extraconstr))) {
        retModel$f$extraconstr <-
         kronecker_extraconstr(
-          Ae, model$f$extraconstr, K, nMc)
+          Ae, model$f$extraconstr, pdim, nM1)
       if(dotArgs$debug) {
         cat(nrow(model$f$extraconstr),
             " 'extraconstr' built\n")
@@ -274,10 +320,11 @@ cgeneric_wmodel <-
 
     ## this is for inlabru mapper system to work
     ## Note: kron(X,Y) gives X-major ordering (the X-index varies slowly, the
-    ## Y-index varies quickly), which requires the mappers to be in reverse
+    ## Y-index varies fastest), which requires the mappers to be in reverse
     ## order, multi(Y,X):
+    Mmapper <- list(n = pdim); class(Mmapper) <- c("bm_index", "bru_mapper")
     retModel$mapper <- multi_generic_model_mapper(
-      list(model, mapper1(list(n=K))))
+      list(model, Mmapper))
 
     return(retModel)
 
