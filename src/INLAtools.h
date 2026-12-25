@@ -95,10 +95,10 @@ void dgesv_(int *n, int *nrhs, double *a, int *lda,
             int *info, FORTRAN_CHARLEN_T);
 
 void uQ2Uexpand(int *nidx, int *idx, double *x, double *xx);
-void MuQ2kroneckerU(int *n1, int *n2, int *M2, int *idx2full,
-                    double *x1, double *x2, double *xx);
-void addMuQ2kroneckerU(int *n1, int *n2, int *M2, int *idx2full,
-                       double *x1, double *x2, double *xx);
+void MuQ2kroneckerU(int *n1, int *n2, int *M2, int *M2ex,
+                    double *x1, double *x2, double *x2ex, double *xx);
+void addMuQ2kroneckerU(int *n1, int *n2, int *M2, int *M2ex,
+                       double *x1, double *x2, double *x2ex, double *xx);
 void sumMuQ2kroneckerU(int p, int M2, int M2e, const int *restrict idx,
                        const double *restrict V, const double *restrict x2,
                        double *restrict xx);

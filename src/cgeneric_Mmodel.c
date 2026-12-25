@@ -296,14 +296,15 @@ double *inla_cgeneric_Mmodel(inla_cgeneric_cmd_tp cmd, double *theta, inla_cgene
 //		memset(ret+2, 0.0, M*sizeof(double));
 		ret[0] = -1;				       /* REQUIRED */
 		ret[1] = M;
-		double *Qsum = NULL;
+		double *Qsum = NULL, *qM1ex = NULL;
 		Qsum = Calloc(M, double);
 		memset(Qsum, 0.0, M * sizeof(double));
 
 		int i1, i2, ithetak=0, M1e=M1U*2-nM1;
+		qM1ex = Calloc(M1e, double);
 		double iwk[K], iWk2[K*K];
 
-		if(1) {
+		if(0) {
 
 		  for (int j = 0; j < K; j++) {
 		    retM1 = dCache->modelM1_func(INLA_CGENERIC_Q, &thetaM1[ithetak], dCache->dataM1);
@@ -318,10 +319,10 @@ double *inla_cgeneric_Mmodel(inla_cgeneric_cmd_tp cmd, double *theta, inla_cgene
 		  for(i=0; i<K; i++) {
 
 		    // column iW[,k]
-		    k = i;
+		    k = i*K;
 		    for(i1=0; i1<K; i1++) {
-		      iwk[i1] = iW[k];
-		      k += K;
+		      iwk[i1] = iW[k++];
+//		      k += K;
 		    }
 
 		    // compute iW[,k] iW[,k]'
@@ -341,12 +342,13 @@ double *inla_cgeneric_Mmodel(inla_cgeneric_cmd_tp cmd, double *theta, inla_cgene
 		      for(i1=0; i1<M1U; i1++) retM1[2 + i1] = (retM1[2 + i1]==1.0) ? 1.0 : 0.0;
 		    }
 
+		    uQ2Uexpand(&M1e, &data->ints[3]->ints[0], &retM1[2], &qM1ex[0]);
 		    if(i==0) {
-		      MuQ2kroneckerU(&K, &nM1, &M1U, &data->ints[3]->ints[0],
-                       &iWk2[0], &retM1[2], &Qsum[0]);
+		      MuQ2kroneckerU(&K, &nM1, &M1U, &M1e,
+                       &iWk2[0], &retM1[2], &qM1ex[0], &Qsum[0]);
 		    } else {
-		      addMuQ2kroneckerU(&K, &nM1, &M1U, &data->ints[3]->ints[0],
-                          &iWk2[0], &retM1[2], &Qsum[0]);
+		      addMuQ2kroneckerU(&K, &nM1, &M1U, &M1e,
+                          &iWk2[0], &retM1[2], &qM1ex[0], &Qsum[0]);
 		    }
 		    free(retM1);
 		    retM1 = NULL;

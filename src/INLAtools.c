@@ -33,8 +33,8 @@ void uQ2Uexpand(int *nidx, int *idx, double *x, double *xx) {
   }
 }
 
-void MuQ2kroneckerU(int *n1, int *n2, int *M2, int *idx2expanded,
-                       double *x1, double *x2, double *xx) {
+void MuQ2kroneckerU(int *n1, int *n2, int *M2, int *M2ex,
+                       double *x1, double *x2, double *x2ex, double *xx) {
   // given x1 as (all) the elements of a dense (square) n1-dimensional matrix M and
   // uQ2 as the upper side (with diagonal) elements of a sparse (square) matrix Q2
   // return the upper side of
@@ -42,12 +42,13 @@ void MuQ2kroneckerU(int *n1, int *n2, int *M2, int *idx2expanded,
   // all ordered by rows (so x1[0]=M[0,0], x1[1]=M[0,1]...)!
   int k2 = 0;
   double daux;
-
+/*
   // complete Q2
   int M2expanded = (*M2)*2 - (*n2);
-  double x2expanded[M2expanded];
+  double *x2expanded = NULL;
+  x2expanded = Calloc(M2expanded, double);
   uQ2Uexpand(&M2expanded, &idx2expanded[0], &x2[0], &x2expanded[0]);
-
+*/
   // loop upper triangle of x1
   for (int i1=0; i1 < (*n1); i1++) {
     // column j1 = i1
@@ -66,21 +67,21 @@ void MuQ2kroneckerU(int *n1, int *n2, int *M2, int *idx2expanded,
       for(int j1 = i1+1; j1 < (*n1); j1++) {
         daux = x1[(*n1)*i1+j1];
         double *to = xx + k2;
-        double *from  = x2expanded;
+        double *from  = x2ex;
 #ifdef _OPENMP
 #pragma omp simd
 #endif
-        for(int k = 0; k < M2expanded; k++) {
+        for(int k = 0; k < (*M2ex); k++) {
           to[k] = daux * from[k];
         }
-        k2 += M2expanded;
+        k2 += (*M2ex);
       }
     }
   }
 }
 
-void addMuQ2kroneckerU(int *n1, int *n2, int *M2, int *idx2expanded,
-                       double *x1, double *x2, double *xx) {
+void addMuQ2kroneckerU(int *n1, int *n2, int *M2, int *M2ex,
+                       double *x1, double *x2, double *x2ex, double *xx) {
   // given x1 as (expanded) the elements of a dense (square) n1-dimensional matrix M and
   // uQ2 as the upper side (with diagonal) elements of a sparse (square) matrix Q2
   // return the upper side of
@@ -88,11 +89,6 @@ void addMuQ2kroneckerU(int *n1, int *n2, int *M2, int *idx2expanded,
   // all ordered by rows (so x1[0]=M[0,0], x1[1]=M[0,1]...)!
   int k2 = 0;
   double daux;
-
-  // complete Q2
-  int M2expanded = (*M2)*2 - (*n2);
-  double x2expanded[M2expanded];
-  uQ2Uexpand(&M2expanded, &idx2expanded[0], &x2[0], &x2expanded[0]);
 
   // loop upper triangle of x1
   for (int i1=0; i1 < (*n1); i1++) {
@@ -112,14 +108,14 @@ void addMuQ2kroneckerU(int *n1, int *n2, int *M2, int *idx2expanded,
       for(int j1 = i1+1; j1 < (*n1); j1++) {
         daux = x1[(*n1)*i1+j1];
         double *to = xx + k2;
-        double *from  = x2expanded;
+        double *from  = x2ex;
 #ifdef _OPENMP
 #pragma omp simd
 #endif
-        for(int k = 0; k < M2expanded; k++) {
+        for(int k = 0; k < (*M2ex); k++) {
           to[k] += daux * from[k];
         }
-        k2 += M2expanded;
+        k2 += (*M2ex);
       }
     }
   }
